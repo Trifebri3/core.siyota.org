@@ -1,0 +1,227 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Traits\ApiResponse;
+use App\Models\Application;
+use App\Models\User;
+use App\Models\UserApplicationAccess;
+use App\Services\AuditLogService;
+use App\Services\OutboxEventService;
+use App\Services\YotaIdGenerator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+
+class UserController extends Controller
+{
+    use ApiResponse;
+
+    public function index(Request $request): JsonResponse
+    {
+        $query = User::query();
+
+        if ($search = $request->query('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('yota_id', 'like', "%{$search}%")
+                    ->orWhere('full_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status = $request->query('account_status')) {
+            $query->where('account_status', $status);
+        }
+
+        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+
+        return $this->paginated(
+            $query->latest()->paginate($perPage),
+            'Users retrieved successfully'
+        );
+    }
+
+    public function sync(
+        Request $request,
+        YotaIdGenerator $yotaIdGenerator,
+        OutboxEventService $outbox,
+        AuditLogService $audit,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'keycloak_sub' => ['required', 'string', 'max:100'],
+            'full_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email_verified' => ['nullable', 'boolean'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $emailVerified = (bool) ($validated['email_verified'] ?? false);
+
+        [$user, $wasCreated] = DB::transaction(function () use ($validated, $email, $emailVerified, $yotaIdGenerator, $outbox) {
+            $existing = User::where('keycloak_sub', $validated['keycloak_sub'])->first();
+
+            if ($existing) {
+                $existing->fill([
+                    'full_name' => $validated['full_name'],
+                    'email' => $email,
+                    'phone' => $validated['phone'] ?? $existing->phone,
+                    'email_verified_at' => $emailVerified ? ($existing->email_verified_at ?? now()) : $existing->email_verified_at,
+                    'account_status' => $emailVerified && $existing->account_status === 'pending_verification'
+                        ? 'active'
+                        : $existing->account_status,
+                ])->save();
+
+                return [$existing, false];
+            }
+
+            $user = User::create([
+                'yota_id' => $yotaIdGenerator->next(),
+                'keycloak_sub' => $validated['keycloak_sub'],
+                'full_name' => $validated['full_name'],
+                'email' => $email,
+                'phone' => $validated['phone'] ?? null,
+                'account_status' => $emailVerified ? 'active' : 'pending_verification',
+                'email_verified_at' => $emailVerified ? now() : null,
+            ]);
+
+            // Default access to YOTA Hub
+            if ($hub = Application::where('code', 'hub')->first()) {
+                UserApplicationAccess::firstOrCreate(
+                    ['user_id' => $user->id, 'application_id' => $hub->id],
+                    ['status' => 'granted', 'granted_at' => now()]
+                );
+            }
+
+            $outbox->record(
+                eventName: 'user.registered',
+                aggregateId: $user->id,
+                payload: [
+                    'user_id' => $user->id,
+                    'yota_id' => $user->yota_id,
+                    'account_status' => $user->account_status,
+                ],
+                sourceApplication: 'core',
+            );
+
+            return [$user, true];
+        });
+
+        $audit->record(
+            action: $wasCreated ? 'user.created' : 'user.synced',
+            resourceType: 'user',
+            resourceId: $user->id,
+            metadata: ['yota_id' => $user->yota_id],
+            request: $request,
+        );
+
+        return $this->success(
+            $user,
+            $wasCreated ? 'User created successfully' : 'User synchronized successfully',
+            $wasCreated ? 201 : 200
+        );
+    }
+
+    public function show(User $user): JsonResponse
+    {
+        return $this->success($user, 'User retrieved successfully');
+    }
+
+    public function update(Request $request, User $user, OutboxEventService $outbox, AuditLogService $audit): JsonResponse
+    {
+        $validated = $request->validate([
+            'full_name' => ['sometimes', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'avatar_url' => ['nullable', 'url'],
+            'birth_date' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
+        ]);
+
+        DB::transaction(function () use ($user, $validated, $outbox) {
+            $user->update($validated);
+
+            $outbox->record(
+                eventName: 'user.profile.updated',
+                aggregateId: $user->id,
+                payload: [
+                    'user_id' => $user->id,
+                    'yota_id' => $user->yota_id,
+                    'updated_fields' => array_keys($validated),
+                ],
+            );
+        });
+
+        $audit->record('user.updated', 'user', $user->id, ['fields' => array_keys($validated)], $request);
+
+        return $this->success($user->fresh(), 'User updated successfully');
+    }
+
+    public function memberships(User $user): JsonResponse
+    {
+        return $this->success(
+            $user->memberships()->with('organization:id,name,slug,type')->get(),
+            'User memberships retrieved successfully'
+        );
+    }
+
+    public function applications(User $user): JsonResponse
+    {
+        $apps = $user->applicationAccess()
+            ->where('status', 'granted')
+            ->with('application')
+            ->get()
+            ->pluck('application')
+            ->filter()
+            ->values();
+
+        return $this->success($apps, 'User application access retrieved successfully');
+    }
+
+    public function grantAccess(Request $request, User $user, AuditLogService $audit): JsonResponse
+    {
+        $validated = $request->validate([
+            'application_code' => ['required', 'string', 'exists:applications,code'],
+        ]);
+
+        $application = Application::where('code', $validated['application_code'])->firstOrFail();
+
+        $access = UserApplicationAccess::updateOrCreate(
+            ['user_id' => $user->id, 'application_id' => $application->id],
+            [
+                'status' => 'granted',
+                'granted_by' => $request->user()?->id,
+                'granted_at' => now(),
+                'revoked_at' => null,
+            ]
+        );
+
+        $audit->record('user.access.granted', 'user_application_access', $access->id, [
+            'user_id' => $user->id,
+            'application_code' => $application->code,
+        ], $request);
+
+        return $this->success($access->load('application'), 'Application access granted', 201);
+    }
+
+    public function revokeAccess(Request $request, User $user, string $app, AuditLogService $audit): Response
+    {
+        $application = Application::where('code', $app)->firstOrFail();
+
+        $access = UserApplicationAccess::where('user_id', $user->id)
+            ->where('application_id', $application->id)
+            ->first();
+
+        if ($access) {
+            $access->update(['status' => 'revoked', 'revoked_at' => now()]);
+            $audit->record('user.access.revoked', 'user_application_access', $access->id, [
+                'user_id' => $user->id,
+                'application_code' => $application->code,
+            ], $request);
+        }
+
+        return response()->noContent();
+    }
+}
