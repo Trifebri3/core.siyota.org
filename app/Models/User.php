@@ -19,6 +19,7 @@ class User extends Authenticatable
         'email',
         'phone',
         'avatar_url',
+        'photo_uploaded_at',
         'birth_date',
         'gender',
         'address',
@@ -35,7 +36,13 @@ class User extends Authenticatable
         return [
             'birth_date' => 'date',
             'email_verified_at' => 'datetime',
+            'photo_uploaded_at' => 'datetime',
         ];
+    }
+
+    public function hasUploadedProfilePhoto(): bool
+    {
+        return $this->photo_uploaded_at !== null && ! empty($this->avatar_url);
     }
 
     public function memberships(): HasMany

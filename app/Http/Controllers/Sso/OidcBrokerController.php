@@ -46,9 +46,16 @@ class OidcBrokerController extends Controller
             'code_challenge_method' => 'S256',
         ];
 
-        // If user already has an active central SSO session on core.siyota.org, issue code immediately!
+        // If user already has an active central SSO session on core.siyota.org
         if (Auth::check()) {
-            return $this->issueCodeAndRedirect(Auth::user(), $pending, $request);
+            $user = Auth::user();
+            if (! $user->hasUploadedProfilePhoto()) {
+                $request->session()->put('sso_pending_auth', $pending);
+
+                return redirect()->route('account.photo.show');
+            }
+
+            return $this->issueCodeAndRedirect($user, $pending, $request);
         }
 
         // Otherwise redirect straight to Google OAuth (Google-only login & registration)
@@ -139,6 +146,10 @@ class OidcBrokerController extends Controller
             actorUserId: $user->id,
         );
 
+        if (! $user->hasUploadedProfilePhoto()) {
+            return redirect()->route('account.photo.show');
+        }
+
         $pending = $request->session()->pull('sso_pending_auth');
 
         if (is_array($pending)) {
@@ -146,6 +157,11 @@ class OidcBrokerController extends Controller
         }
 
         return redirect()->away(env('YOTA_HUB_URL', 'https://hub.siyota.org'));
+    }
+
+    public function completePendingAuthorization(User $user, array $pending, Request $request): RedirectResponse
+    {
+        return $this->issueCodeAndRedirect($user, $pending, $request);
     }
 
     public function token(Request $request): JsonResponse
@@ -238,6 +254,8 @@ class OidcBrokerController extends Controller
             'email' => $user->email,
             'email_verified' => $user->email_verified_at !== null,
             'yota_id' => $user->yota_id,
+            'picture' => $user->avatar_url,
+            'photo_uploaded' => $user->hasUploadedProfilePhoto(),
             'core_user_id' => $user->id,
         ]);
     }

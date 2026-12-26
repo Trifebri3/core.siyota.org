@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Database\Seeders\YotaCoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Mockery;
@@ -20,7 +21,9 @@ class CoreSsoBrokerTest extends TestCase
 
         config()->set('sso.signing_secret', 'test-super-secret-signing-key-64-chars-long-0123456789abcdef');
         config()->set('sso.clients.yota-hub.secret', 'hub-secret-123');
+        config()->set('sso.clients.yota-hub.redirect_uris', ['https://hub.siyota.org/auth/callback']);
         config()->set('sso.clients.yota-edu.secret', 'edu-secret-456');
+        config()->set('sso.clients.yota-edu.redirect_uris', ['https://edu.siyota.org/auth/callback']);
         config()->set('keycloak.driver', 'core_sso');
     }
 
@@ -53,9 +56,15 @@ class CoreSsoBrokerTest extends TestCase
         Socialite::shouldReceive('user')->andReturn($fakeGoogleUser);
 
         $callbackResponse = $this->get('/oauth/google/callback');
-        $callbackResponse->assertRedirect();
+        $callbackResponse->assertRedirect(route('account.photo.show'));
 
-        $redirectUrl = (string) $callbackResponse->headers->get('Location');
+        // 2b. User wajib upload foto profil di Pusat Akun -> setelah upload baru diarahkan ke Hub dengan auth code
+        $photoUploadResponse = $this->post(route('account.photo.store'), [
+            'photo' => UploadedFile::fake()->image('nisa-profile.jpg', 300, 300),
+        ]);
+        $photoUploadResponse->assertRedirect();
+
+        $redirectUrl = (string) $photoUploadResponse->headers->get('Location');
         $this->assertStringStartsWith('https://hub.siyota.org/auth/callback?', $redirectUrl);
 
         parse_str((string) parse_url($redirectUrl, PHP_URL_QUERY), $query);
@@ -92,7 +101,8 @@ class CoreSsoBrokerTest extends TestCase
             ->getJson('/realms/yota/protocol/openid-connect/userinfo')
             ->assertOk()
             ->assertJsonPath('yota_id', 'YT-000001')
-            ->assertJsonPath('email', 'nisa@gmail.com');
+            ->assertJsonPath('email', 'nisa@gmail.com')
+            ->assertJsonPath('photo_uploaded', true);
 
         $this->withToken($accessToken)
             ->getJson('/api/v1/me')

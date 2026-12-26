@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Sso\AccountPhotoController;
 use App\Http\Controllers\Sso\OidcBrokerController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,12 @@ Route::get('/', fn () => response()->json([
 // YOTA Central SSO (Hostinger-ready OIDC + PKCE S256 + Google-Only Identity Broker)
 Route::get('/oauth/google/redirect', [OidcBrokerController::class, 'googleRedirect'])->name('sso.google.redirect');
 Route::get('/oauth/google/callback', [OidcBrokerController::class, 'googleCallback'])->name('sso.google.callback');
+
+// Pusat Akun: Wajib Upload Foto Profil sebelum masuk ke Hub / EDU / OS
+Route::middleware('auth')->group(function (): void {
+    Route::get('/account/complete-photo', [AccountPhotoController::class, 'show'])->name('account.photo.show');
+    Route::post('/account/complete-photo', [AccountPhotoController::class, 'store'])->name('account.photo.store');
+});
 
 Route::prefix('realms/yota/protocol/openid-connect')->group(function (): void {
     Route::get('/auth', [OidcBrokerController::class, 'authorize'])->name('sso.oidc.auth');
