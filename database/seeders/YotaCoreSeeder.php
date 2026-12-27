@@ -27,6 +27,11 @@ class YotaCoreSeeder extends Seeder
             ['code' => 'edu', 'name' => 'YOTA Edu', 'base_url' => 'https://edu.siyota.org', 'keycloak_client_id' => 'yota-edu'],
             ['code' => 'os', 'name' => 'YOTA OS', 'base_url' => 'https://os.siyota.org', 'keycloak_client_id' => 'yota-os'],
             ['code' => 'ruma', 'name' => 'YOTA RUMA', 'base_url' => 'https://ruma.siyota.org', 'keycloak_client_id' => 'yota-ruma'],
+            // SIYOTA Internal Digital Workspace
+            ['code' => 'access', 'name' => 'SIYOTA Access', 'base_url' => 'https://access.siyota.org', 'keycloak_client_id' => 'yota-access'],
+            ['code' => 'adm', 'name' => 'SIYOTA ADM', 'base_url' => 'https://adm.siyota.org', 'keycloak_client_id' => 'yota-adm'],
+            ['code' => 'p', 'name' => 'SIYOTA Short Link (P)', 'base_url' => 'https://p.siyota.org', 'keycloak_client_id' => 'yota-p'],
+            ['code' => 'form', 'name' => 'SIYOTA FORM', 'base_url' => 'https://form.siyota.org', 'keycloak_client_id' => 'yota-form'],
         ];
 
         foreach ($applications as $app) {
@@ -46,6 +51,13 @@ class YotaCoreSeeder extends Seeder
             ['code' => 'reports.submit', 'module' => 'os', 'description' => 'Mengirimkan laporan proyek dan lapangan'],
             ['code' => 'farmers.manage', 'module' => 'ruma', 'description' => 'Mengelola data petani dan lahan di area tugas'],
             ['code' => 'ruma.assistance.create', 'module' => 'ruma', 'description' => 'Mencatat sesi pendampingan pertanian'],
+            // SIYOTA Internal Workspace Permissions
+            ['code' => 'workspace.access', 'module' => 'access', 'description' => 'Mengakses portal SIYOTA Internal Workspace'],
+            ['code' => 'workspace.apps.assign', 'module' => 'access', 'description' => 'Menugaskan atau mencabut akses aplikasi internal pengguna'],
+            ['code' => 'adm.documents.manage', 'module' => 'adm', 'description' => 'Mengelola surat digital dan tanda tangan elektronik ADM'],
+            ['code' => 'links.manage', 'module' => 'p', 'description' => 'Membuat dan mengelola short link serta QR Code di P'],
+            ['code' => 'forms.manage', 'module' => 'form', 'description' => 'Membuat, mengubah versi, dan mengelola formulir & workflow di FORM'],
+            ['code' => 'forms.review', 'module' => 'form', 'description' => 'Memeriksa, menilai, dan menyetujui submission formulir'],
         ];
 
         $permissionModels = [];
@@ -65,6 +77,13 @@ class YotaCoreSeeder extends Seeder
             ['code' => 'participant', 'name' => 'Participant', 'scope_level' => 'contextual', 'permissions' => []],
             ['code' => 'volunteer', 'name' => 'Volunteer', 'scope_level' => 'contextual', 'permissions' => ['reports.submit']],
             ['code' => 'viewer', 'name' => 'Viewer', 'scope_level' => 'contextual', 'permissions' => []],
+            // SIYOTA Internal Workspace Roles
+            ['code' => 'executive_director', 'name' => 'Executive Director', 'scope_level' => 'global', 'permissions' => ['users.view', 'workspace.access', 'workspace.apps.assign', 'adm.documents.manage', 'links.manage', 'forms.manage', 'forms.review']],
+            ['code' => 'executive_staff', 'name' => 'Executive Staff', 'scope_level' => 'organization', 'permissions' => ['workspace.access', 'adm.documents.manage', 'links.manage', 'forms.review']],
+            ['code' => 'app_admin', 'name' => 'Application Administrator', 'scope_level' => 'organization', 'permissions' => ['workspace.access', 'workspace.apps.assign']],
+            ['code' => 'form_manager', 'name' => 'Form Manager', 'scope_level' => 'contextual', 'permissions' => ['workspace.access', 'forms.manage', 'forms.review', 'links.manage']],
+            ['code' => 'reviewer', 'name' => 'Reviewer', 'scope_level' => 'contextual', 'permissions' => ['workspace.access', 'forms.review']],
+            ['code' => 'internal_user', 'name' => 'General Internal User', 'scope_level' => 'contextual', 'permissions' => ['workspace.access', 'links.manage']],
         ];
 
         foreach ($roles as $roleData) {

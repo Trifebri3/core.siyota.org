@@ -27,5 +27,26 @@ return [
             'redirect_uris' => array_filter(explode(',', (string) env('SSO_CLIENT_RUMA_REDIRECTS', 'https://ruma.siyota.org/auth/callback,http://localhost:8005/auth/callback'))),
             'backchannel_logout_url' => env('SSO_CLIENT_RUMA_LOGOUT_URL', 'https://ruma.siyota.org/auth/backchannel-logout'),
         ],
+        // SIYOTA Internal Digital Workspace Clients
+        'yota-access' => [
+            'secret' => env('SSO_CLIENT_ACCESS_SECRET', ''),
+            'redirect_uris' => array_filter(explode(',', (string) env('SSO_CLIENT_ACCESS_REDIRECTS', 'https://access.siyota.org/auth/callback,http://localhost:8010/auth/callback'))),
+            'backchannel_logout_url' => env('SSO_CLIENT_ACCESS_LOGOUT_URL', 'https://access.siyota.org/auth/backchannel-logout'),
+        ],
+        'yota-adm' => [
+            'secret' => env('SSO_CLIENT_ADM_SECRET', ''),
+            'redirect_uris' => array_filter(explode(',', (string) env('SSO_CLIENT_ADM_REDIRECTS', 'https://adm.siyota.org/auth/yota/callback,http://localhost:8011/auth/yota/callback'))),
+            'backchannel_logout_url' => env('SSO_CLIENT_ADM_LOGOUT_URL', 'https://adm.siyota.org/auth/backchannel-logout'),
+        ],
+        'yota-p' => [
+            'secret' => env('SSO_CLIENT_P_SECRET', ''),
+            'redirect_uris' => array_filter(explode(',', (string) env('SSO_CLIENT_P_REDIRECTS', 'https://p.siyota.org/auth/callback,http://localhost:8012/auth/callback'))),
+            'backchannel_logout_url' => env('SSO_CLIENT_P_LOGOUT_URL', 'https://p.siyota.org/auth/backchannel-logout'),
+        ],
+        'yota-form' => [
+            'secret' => env('SSO_CLIENT_FORM_SECRET', ''),
+            'redirect_uris' => array_filter(explode(',', (string) env('SSO_CLIENT_FORM_REDIRECTS', 'https://form.siyota.org/auth/callback,http://localhost:8013/auth/callback'))),
+            'backchannel_logout_url' => env('SSO_CLIENT_FORM_LOGOUT_URL', 'https://form.siyota.org/auth/backchannel-logout'),
+        ],
     ],
 ];
