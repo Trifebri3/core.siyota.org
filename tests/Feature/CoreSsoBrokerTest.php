@@ -21,9 +21,9 @@ class CoreSsoBrokerTest extends TestCase
 
         config()->set('sso.signing_secret', 'test-super-secret-signing-key-64-chars-long-0123456789abcdef');
         config()->set('sso.clients.yota-hub.secret', 'hub-secret-123');
-        config()->set('sso.clients.yota-hub.redirect_uris', ['https://hub.siyota.org/auth/callback']);
+        config()->set('sso.clients.yota-hub.redirect_uris', ['https://hub.siyota.or.id/auth/callback']);
         config()->set('sso.clients.yota-edu.secret', 'edu-secret-456');
-        config()->set('sso.clients.yota-edu.redirect_uris', ['https://edu.siyota.org/auth/callback']);
+        config()->set('sso.clients.yota-edu.redirect_uris', ['https://edu.siyota.or.id/auth/callback']);
         config()->set('keycloak.driver', 'core_sso');
     }
 
@@ -35,7 +35,7 @@ class CoreSsoBrokerTest extends TestCase
         // 1. Hub initiates OIDC auth -> redirects to Google OAuth
         $authResponse = $this->get('/realms/yota/protocol/openid-connect/auth?'.http_build_query([
             'client_id' => 'yota-hub',
-            'redirect_uri' => 'https://hub.siyota.org/auth/callback',
+            'redirect_uri' => 'https://hub.siyota.or.id/auth/callback',
             'response_type' => 'code',
             'state' => 'state-hub-1',
             'nonce' => 'nonce-hub-1',
@@ -65,7 +65,7 @@ class CoreSsoBrokerTest extends TestCase
         $photoUploadResponse->assertRedirect();
 
         $redirectUrl = (string) $photoUploadResponse->headers->get('Location');
-        $this->assertStringStartsWith('https://hub.siyota.org/auth/callback?', $redirectUrl);
+        $this->assertStringStartsWith('https://hub.siyota.or.id/auth/callback?', $redirectUrl);
 
         parse_str((string) parse_url($redirectUrl, PHP_URL_QUERY), $query);
         $this->assertSame('state-hub-1', $query['state']);
@@ -76,7 +76,7 @@ class CoreSsoBrokerTest extends TestCase
             'grant_type' => 'authorization_code',
             'client_id' => 'yota-hub',
             'client_secret' => 'hub-secret-123',
-            'redirect_uri' => 'https://hub.siyota.org/auth/callback',
+            'redirect_uri' => 'https://hub.siyota.or.id/auth/callback',
             'code' => $query['code'],
             'code_verifier' => $codeVerifier,
         ]);
@@ -91,7 +91,7 @@ class CoreSsoBrokerTest extends TestCase
             'grant_type' => 'authorization_code',
             'client_id' => 'yota-hub',
             'client_secret' => 'hub-secret-123',
-            'redirect_uri' => 'https://hub.siyota.org/auth/callback',
+            'redirect_uri' => 'https://hub.siyota.or.id/auth/callback',
             'code' => $query['code'],
             'code_verifier' => $codeVerifier,
         ])->assertStatus(400);
@@ -112,7 +112,7 @@ class CoreSsoBrokerTest extends TestCase
         // 6. Opening YOTA EDU reuses central SSO session directly without Google login again!
         $eduAuth = $this->get('/realms/yota/protocol/openid-connect/auth?'.http_build_query([
             'client_id' => 'yota-edu',
-            'redirect_uri' => 'https://edu.siyota.org/auth/callback',
+            'redirect_uri' => 'https://edu.siyota.or.id/auth/callback',
             'response_type' => 'code',
             'state' => 'state-edu-2',
             'nonce' => 'nonce-edu-2',
@@ -121,6 +121,6 @@ class CoreSsoBrokerTest extends TestCase
         ]));
 
         $eduAuth->assertRedirect();
-        $this->assertStringStartsWith('https://edu.siyota.org/auth/callback?', (string) $eduAuth->headers->get('Location'));
+        $this->assertStringStartsWith('https://edu.siyota.or.id/auth/callback?', (string) $eduAuth->headers->get('Location'));
     }
 }

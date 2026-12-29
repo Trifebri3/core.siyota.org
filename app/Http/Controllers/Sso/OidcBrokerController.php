@@ -46,7 +46,7 @@ class OidcBrokerController extends Controller
             'code_challenge_method' => 'S256',
         ];
 
-        // If user already has an active central SSO session on core.siyota.org
+        // If user already has an active central SSO session on core.siyota.or.id
         if (Auth::check()) {
             $user = Auth::user();
             if (! $user->hasUploadedProfilePhoto()) {
@@ -156,7 +156,7 @@ class OidcBrokerController extends Controller
             return $this->issueCodeAndRedirect($user, $pending, $request);
         }
 
-        return redirect()->away(env('YOTA_HUB_URL', 'https://hub.siyota.org'));
+        return redirect()->away(env('YOTA_HUB_URL', 'https://hub.siyota.or.id'));
     }
 
     public function completePendingAuthorization(User $user, array $pending, Request $request): RedirectResponse
@@ -296,7 +296,7 @@ class OidcBrokerController extends Controller
             }
         }
 
-        $redirect = (string) $request->query('post_logout_redirect_uri', env('YOTA_HUB_URL', 'https://hub.siyota.org'));
+        $redirect = (string) $request->query('post_logout_redirect_uri', env('YOTA_HUB_URL', 'https://hub.siyota.or.id'));
 
         return redirect()->away($redirect);
     }

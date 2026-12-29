@@ -23,15 +23,15 @@ class YotaCoreSeeder extends Seeder
         );
 
         $applications = [
-            ['code' => 'hub', 'name' => 'YOTA Hub', 'base_url' => 'https://hub.siyota.org', 'keycloak_client_id' => 'yota-hub'],
-            ['code' => 'edu', 'name' => 'YOTA Edu', 'base_url' => 'https://edu.siyota.org', 'keycloak_client_id' => 'yota-edu'],
-            ['code' => 'os', 'name' => 'YOTA OS', 'base_url' => 'https://os.siyota.org', 'keycloak_client_id' => 'yota-os'],
-            ['code' => 'ruma', 'name' => 'YOTA RUMA', 'base_url' => 'https://ruma.siyota.org', 'keycloak_client_id' => 'yota-ruma'],
+            ['code' => 'hub', 'name' => 'YOTA Hub', 'base_url' => 'https://hub.siyota.or.id', 'keycloak_client_id' => 'yota-hub'],
+            ['code' => 'edu', 'name' => 'YOTA Edu', 'base_url' => 'https://edu.siyota.or.id', 'keycloak_client_id' => 'yota-edu'],
+            ['code' => 'os', 'name' => 'YOTA OS', 'base_url' => 'https://os.siyota.or.id', 'keycloak_client_id' => 'yota-os'],
+            ['code' => 'ruma', 'name' => 'YOTA RUMA', 'base_url' => 'https://ruma.siyota.or.id', 'keycloak_client_id' => 'yota-ruma'],
             // SIYOTA Internal Digital Workspace
-            ['code' => 'access', 'name' => 'SIYOTA Access', 'base_url' => 'https://access.siyota.org', 'keycloak_client_id' => 'yota-access'],
-            ['code' => 'adm', 'name' => 'SIYOTA ADM', 'base_url' => 'https://adm.siyota.org', 'keycloak_client_id' => 'yota-adm'],
-            ['code' => 'p', 'name' => 'SIYOTA Short Link (P)', 'base_url' => 'https://p.siyota.org', 'keycloak_client_id' => 'yota-p'],
-            ['code' => 'form', 'name' => 'SIYOTA FORM', 'base_url' => 'https://form.siyota.org', 'keycloak_client_id' => 'yota-form'],
+            ['code' => 'access', 'name' => 'SIYOTA Access', 'base_url' => 'https://access.siyota.or.id', 'keycloak_client_id' => 'yota-access'],
+            ['code' => 'adm', 'name' => 'SIYOTA ADM', 'base_url' => 'https://adm.siyota.or.id', 'keycloak_client_id' => 'yota-adm'],
+            ['code' => 'p', 'name' => 'SIYOTA Short Link (P)', 'base_url' => 'https://p.siyota.or.id', 'keycloak_client_id' => 'yota-p'],
+            ['code' => 'form', 'name' => 'SIYOTA FORM', 'base_url' => 'https://form.siyota.or.id', 'keycloak_client_id' => 'yota-form'],
         ];
 
         foreach ($applications as $app) {

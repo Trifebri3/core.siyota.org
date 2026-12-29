@@ -30,7 +30,7 @@ class YotaCoreApiTest extends TestCase
             public function verify(string $token): array
             {
                 return [
-                    'iss' => 'https://id.siyota.org/realms/yota',
+                    'iss' => 'https://id.siyota.or.id/realms/yota',
                     'sub' => $this->sub,
                     'aud' => ['yota-core'],
                     'azp' => 'yota-hub',

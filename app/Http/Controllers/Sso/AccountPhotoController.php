@@ -65,6 +65,6 @@ class AccountPhotoController extends Controller
             return $broker->completePendingAuthorization($user, $pending, $request);
         }
 
-        return redirect()->away(env('YOTA_HUB_URL', 'https://hub.siyota.org'));
+        return redirect()->away(env('YOTA_HUB_URL', 'https://hub.siyota.or.id'));
     }
 }
