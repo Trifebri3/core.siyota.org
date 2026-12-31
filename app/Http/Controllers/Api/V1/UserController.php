@@ -249,51 +249,67 @@ class UserController extends Controller
 
         $email = strtolower(trim($validated['email']));
 
-        $user = DB::transaction(function () use ($validated, $email, $yotaIdGenerator, $outbox) {
-            $user = User::create([
-                'yota_id' => $yotaIdGenerator->next(),
-                'keycloak_sub' => 'local:'.(string) \Illuminate\Support\Str::uuid(),
-                'full_name' => trim($validated['full_name']),
-                'email' => $email,
-                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
-                'password' => $validated['password'],
-                'account_status' => 'active',
-                'email_verified_at' => now(),
-            ]);
+        try {
+            $user = DB::transaction(function () use ($validated, $email, $yotaIdGenerator, $outbox) {
+                $user = User::create([
+                    'yota_id' => $yotaIdGenerator->next(),
+                    'keycloak_sub' => 'local:'.(string) \Illuminate\Support\Str::uuid(),
+                    'full_name' => trim($validated['full_name']),
+                    'email' => $email,
+                    'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+                    'password' => $validated['password'],
+                    'account_status' => 'active',
+                    'email_verified_at' => now(),
+                ]);
 
-            if ($hub = Application::where('code', 'hub')->first()) {
-                UserApplicationAccess::firstOrCreate(
-                    ['user_id' => $user->id, 'application_id' => $hub->id],
-                    ['status' => 'granted', 'granted_at' => now()]
-                );
+                if ($hub = Application::where('code', 'hub')->first()) {
+                    UserApplicationAccess::firstOrCreate(
+                        ['user_id' => $user->id, 'application_id' => $hub->id],
+                        ['status' => 'granted', 'granted_at' => now()]
+                    );
+                }
+
+                try {
+                    $outbox->record(
+                        eventName: 'user.registered',
+                        aggregateId: $user->id,
+                        payload: [
+                            'user_id' => $user->id,
+                            'yota_id' => $user->yota_id,
+                            'provider' => 'hub_sso',
+                        ],
+                        sourceApplication: 'hub',
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Outbox ssoRegister dilewati', ['error' => $e->getMessage()]);
+                }
+
+                return $user;
+            });
+
+            try {
+                $audit->record('user.sso_registered', 'user', $user->id, [
+                    'yota_id' => $user->yota_id,
+                    'source' => 'yota-hub',
+                ], $request);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Audit ssoRegister dilewati', ['error' => $e->getMessage()]);
             }
 
-            $outbox->record(
-                eventName: 'user.registered',
-                aggregateId: $user->id,
-                payload: [
-                    'user_id' => $user->id,
-                    'yota_id' => $user->yota_id,
-                    'provider' => 'hub_sso',
-                ],
-                sourceApplication: 'hub',
-            );
+            return $this->success([
+                'id' => $user->id,
+                'yota_id' => $user->yota_id,
+                'full_name' => $user->full_name,
+                'email' => $user->email,
+                'account_status' => $user->account_status,
+            ], 'Akun SIYOTA Core berhasil dibuat', 201);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('ssoRegister gagal', ['email' => $email, 'error' => $e->getMessage()]);
 
-            return $user;
-        });
-
-        $audit->record('user.sso_registered', 'user', $user->id, [
-            'yota_id' => $user->yota_id,
-            'source' => 'yota-hub',
-        ], $request);
-
-        return $this->success([
-            'id' => $user->id,
-            'yota_id' => $user->yota_id,
-            'full_name' => $user->full_name,
-            'email' => $user->email,
-            'account_status' => $user->account_status,
-        ], 'Akun SIYOTA Core berhasil dibuat', 201);
+            return response()->json([
+                'message' => 'Gagal menyimpan akun ke SIYOTA Core: '.$e->getMessage(),
+            ], 422);
+        }
     }
 
     public function ssoAuthenticate(Request $request): JsonResponse
