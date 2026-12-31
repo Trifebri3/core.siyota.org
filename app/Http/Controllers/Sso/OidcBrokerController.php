@@ -64,8 +64,12 @@ class OidcBrokerController extends Controller
             return $this->issueCodeAndRedirect($user, $pending, $request);
         }
 
-        // Otherwise show Pusat Akun login page (Email/Password, Register, Forgot Password, or Google)
+        // Otherwise store pending OIDC auth and go straight to Google when kc_idp_hint=google
         $request->session()->put('sso_pending_auth', $pending);
+
+        if ($request->query('kc_idp_hint') === 'google') {
+            return $this->googleRedirect();
+        }
 
         return redirect()->route('login');
     }
