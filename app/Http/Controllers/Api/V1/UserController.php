@@ -359,11 +359,17 @@ class UserController extends Controller
             ], 403);
         }
 
+        $avatarUrl = $user->avatar_url;
+        if ($avatarUrl && str_starts_with($avatarUrl, '/')) {
+            $avatarUrl = rtrim((string) config('app.url'), '/').$avatarUrl;
+        }
+
         return $this->success([
             'id' => $user->id,
             'yota_id' => $user->yota_id,
             'full_name' => $user->full_name,
             'email' => $user->email,
+            'avatar_url' => $avatarUrl,
             'account_status' => $user->account_status,
         ], 'Autentikasi SIYOTA Core berhasil');
     }
