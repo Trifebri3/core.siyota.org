@@ -2,21 +2,27 @@
 
 namespace App\Models;
 
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
+use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
+use Illuminate\Contracts\Auth\CanResetPassword;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail, CanResetPassword
 {
-    use HasFactory, HasUuids, SoftDeletes;
+    use CanResetPasswordTrait, HasFactory, HasUuids, MustVerifyEmailTrait, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'yota_id',
         'keycloak_sub',
         'full_name',
         'email',
+        'password',
         'phone',
         'avatar_url',
         'photo_uploaded_at',
@@ -28,6 +34,7 @@ class User extends Authenticatable
     ];
 
     protected $hidden = [
+        'password',
         'remember_token',
     ];
 
@@ -37,6 +44,7 @@ class User extends Authenticatable
             'birth_date' => 'date',
             'email_verified_at' => 'datetime',
             'photo_uploaded_at' => 'datetime',
+            'password' => 'hashed',
         ];
     }
 

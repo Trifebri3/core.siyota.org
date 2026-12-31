@@ -49,6 +49,12 @@ class OidcBrokerController extends Controller
         // If user already has an active central SSO session on core.siyota.or.id
         if (Auth::check()) {
             $user = Auth::user();
+            if (! $user->hasVerifiedEmail()) {
+                $request->session()->put('sso_pending_auth', $pending);
+
+                return redirect()->route('verification.notice');
+            }
+
             if (! $user->hasUploadedProfilePhoto()) {
                 $request->session()->put('sso_pending_auth', $pending);
 
@@ -58,10 +64,10 @@ class OidcBrokerController extends Controller
             return $this->issueCodeAndRedirect($user, $pending, $request);
         }
 
-        // Otherwise redirect straight to Google OAuth (Google-only login & registration)
+        // Otherwise show Pusat Akun login page (Email/Password, Register, Forgot Password, or Google)
         $request->session()->put('sso_pending_auth', $pending);
 
-        return redirect()->route('sso.google.redirect');
+        return redirect()->route('login');
     }
 
     public function googleRedirect(): RedirectResponse
