@@ -239,12 +239,15 @@ class UserController extends Controller
             'full_name' => ['required', 'string', 'min:3', 'max:150'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()->symbols()],
         ], [
             'full_name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Email wajib diisi.',
             'email.unique' => 'Email ini sudah terdaftar di SIYOTA Core.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.mixed' => 'Kata sandi wajib mengandung huruf kapital dan huruf kecil.',
+            'password.numbers' => 'Kata sandi wajib mengandung minimal 1 angka.',
+            'password.symbols' => 'Kata sandi wajib mengandung minimal 1 simbol (contoh: @, #, !, $, _).',
         ]);
 
         $email = strtolower(trim($validated['email']));
@@ -406,7 +409,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()->symbols()],
         ]);
 
         $status = \Illuminate\Support\Facades\Password::reset(
@@ -446,7 +449,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'current_password' => ['nullable', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()->symbols()],
         ]);
 
         $user = User::where('email', strtolower(trim($validated['email'])))->first();
