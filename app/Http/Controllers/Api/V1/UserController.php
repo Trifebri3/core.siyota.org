@@ -54,6 +54,7 @@ class UserController extends Controller
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'avatar_url' => ['nullable', 'string', 'max:2000'],
             'email_verified' => ['nullable', 'boolean'],
         ]);
 
@@ -68,6 +69,7 @@ class UserController extends Controller
                     'full_name' => $validated['full_name'],
                     'email' => $email,
                     'phone' => $validated['phone'] ?? $existing->phone,
+                    'avatar_url' => ! empty($validated['avatar_url']) ? $validated['avatar_url'] : $existing->avatar_url,
                     'email_verified_at' => $emailVerified ? ($existing->email_verified_at ?? now()) : $existing->email_verified_at,
                     'account_status' => $emailVerified && $existing->account_status === 'pending_verification'
                         ? 'active'
@@ -83,6 +85,7 @@ class UserController extends Controller
                 'full_name' => $validated['full_name'],
                 'email' => $email,
                 'phone' => $validated['phone'] ?? null,
+                'avatar_url' => $validated['avatar_url'] ?? null,
                 'account_status' => $emailVerified ? 'active' : 'pending_verification',
                 'email_verified_at' => $emailVerified ? now() : null,
             ]);
