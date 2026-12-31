@@ -16,6 +16,7 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/sso/forgot-password', [UserController::class, 'ssoForgotPassword']);
     Route::post('/sso/reset-password', [UserController::class, 'ssoResetPassword']);
     Route::post('/sso/change-password', [UserController::class, 'ssoChangePassword']);
+    Route::post('/sso/resend-verification', [UserController::class, 'ssoResendVerification']);
 
     // Service-to-service or authenticated user sync
     Route::middleware('keycloak.jwt:service_or_user')->group(function (): void {

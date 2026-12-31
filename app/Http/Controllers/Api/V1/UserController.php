@@ -258,8 +258,8 @@ class UserController extends Controller
                     'email' => $email,
                     'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
                     'password' => $validated['password'],
-                    'account_status' => 'active',
-                    'email_verified_at' => now(),
+                    'account_status' => 'pending_verification',
+                    'email_verified_at' => null,
                 ]);
 
                 if ($hub = Application::where('code', 'hub')->first()) {
@@ -296,13 +296,20 @@ class UserController extends Controller
                 \Illuminate\Support\Facades\Log::warning('Audit ssoRegister dilewati', ['error' => $e->getMessage()]);
             }
 
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Gagal mengirim email verifikasi ssoRegister', ['email' => $email, 'error' => $e->getMessage()]);
+            }
+
             return $this->success([
                 'id' => $user->id,
                 'yota_id' => $user->yota_id,
                 'full_name' => $user->full_name,
                 'email' => $user->email,
                 'account_status' => $user->account_status,
-            ], 'Akun SIYOTA Core berhasil dibuat', 201);
+                'requires_verification' => true,
+            ], 'Akun dibuat. Silakan cek email Anda untuk verifikasi sebelum masuk.', 201);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('ssoRegister gagal', ['email' => $email, 'error' => $e->getMessage()]);
 
@@ -340,6 +347,13 @@ class UserController extends Controller
 
         if ($user->account_status === 'suspended') {
             return response()->json(['message' => 'Akun SIYOTA Anda sedang dinonaktifkan. Hubungi administrator.'], 403);
+        }
+
+        if (! $user->hasVerifiedEmail() || $user->account_status === 'pending_verification') {
+            return response()->json([
+                'message' => 'Email Anda belum diverifikasi. Silakan cek kotak masuk email untuk klik tautan verifikasi dari SIYOTA Core.',
+                'requires_verification' => true,
+            ], 403);
         }
 
         return $this->success([
@@ -453,5 +467,35 @@ class UserController extends Controller
         ])->save();
 
         return $this->success([], 'Kata sandi SIYOTA Core berhasil diperbarui.');
+    }
+
+    public function ssoResendVerification(Request $request): JsonResponse
+    {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+        if (! $user) {
+            return response()->json(['message' => 'Email tidak terdaftar di SIYOTA Core.'], 404);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return $this->success([], 'Email Anda sudah terverifikasi. Silakan langsung masuk.');
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal kirim ulang verifikasi', ['email' => $user->email, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Gagal mengirim email verifikasi. Periksa konfigurasi SMTP server SIYOTA Core.'], 500);
+        }
+
+        return $this->success([], 'Tautan verifikasi baru telah dikirim ke email Anda.');
     }
 }
