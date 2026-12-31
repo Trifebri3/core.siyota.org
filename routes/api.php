@@ -10,9 +10,12 @@ use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
-    // Ecosystem SSO Register & Authenticate (yota-hub <-> yota-core)
+    // Ecosystem SSO Register, Authenticate, & Password Reset (yota-hub <-> yota-core)
     Route::post('/sso/register', [UserController::class, 'ssoRegister']);
     Route::post('/sso/authenticate', [UserController::class, 'ssoAuthenticate']);
+    Route::post('/sso/forgot-password', [UserController::class, 'ssoForgotPassword']);
+    Route::post('/sso/reset-password', [UserController::class, 'ssoResetPassword']);
+    Route::post('/sso/change-password', [UserController::class, 'ssoChangePassword']);
 
     // Service-to-service or authenticated user sync
     Route::middleware('keycloak.jwt:service_or_user')->group(function (): void {

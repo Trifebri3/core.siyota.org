@@ -334,4 +334,108 @@ class UserController extends Controller
             'account_status' => $user->account_status,
         ], 'Autentikasi SIYOTA Core berhasil');
     }
+
+    public function ssoForgotPassword(Request $request): JsonResponse
+    {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+
+        try {
+            $status = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $email]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal mengirim email atur ulang kata sandi. Periksa konfigurasi email server.',
+            ], 500);
+        }
+
+        if ($status === \Illuminate\Support\Facades\Password::RESET_THROTTLED) {
+            return response()->json([
+                'message' => 'Permintaan terlalu sering. Silakan tunggu sebentar sebelum mengirim ulang.',
+            ], 429);
+        }
+
+        return $this->success([], 'Jika email terdaftar di SIYOTA Core, tautan atur ulang kata sandi telah dikirim.');
+    }
+
+    public function ssoResetPassword(Request $request): JsonResponse
+    {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = \Illuminate\Support\Facades\Password::reset(
+            [
+                'email' => strtolower(trim($validated['email'])),
+                'password' => $validated['password'],
+                'password_confirmation' => $request->input('password_confirmation'),
+                'token' => $validated['token'],
+            ],
+            function (User $user, string $password): void {
+                $user->forceFill([
+                    'password' => $password,
+                    'remember_token' => \Illuminate\Support\Str::random(60),
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                    'account_status' => $user->account_status === 'pending_verification' ? 'active' : $user->account_status,
+                ])->save();
+
+                event(new \Illuminate\Auth\Events\PasswordReset($user));
+            }
+        );
+
+        if ($status === \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+            return $this->success([], 'Kata sandi SIYOTA ID berhasil diperbarui.');
+        }
+
+        return response()->json([
+            'message' => 'Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa.',
+        ], 422);
+    }
+
+    public function ssoChangePassword(Request $request): JsonResponse
+    {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'current_password' => ['nullable', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+        if (! $user) {
+            return response()->json(['message' => 'Akun SIYOTA Core tidak ditemukan.'], 404);
+        }
+
+        if (! empty($user->password)) {
+            $current = (string) ($validated['current_password'] ?? '');
+            if ($current === '' || ! \Illuminate\Support\Facades\Hash::check($current, $user->password)) {
+                return response()->json(['message' => 'Kata sandi saat ini tidak sesuai.'], 422);
+            }
+        }
+
+        $user->forceFill([
+            'password' => $validated['password'],
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
+
+        return $this->success([], 'Kata sandi SIYOTA Core berhasil diperbarui.');
+    }
 }
