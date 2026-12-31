@@ -224,4 +224,114 @@ class UserController extends Controller
 
         return response()->noContent();
     }
+
+    public function ssoRegister(
+        Request $request,
+        YotaIdGenerator $yotaIdGenerator,
+        OutboxEventService $outbox,
+        AuditLogService $audit,
+    ): JsonResponse {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'min:3', 'max:150'],
+            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'password' => ['required', 'string', 'min:8'],
+        ], [
+            'full_name.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Email wajib diisi.',
+            'email.unique' => 'Email ini sudah terdaftar di SIYOTA Core.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+
+        $user = DB::transaction(function () use ($validated, $email, $yotaIdGenerator, $outbox) {
+            $user = User::create([
+                'yota_id' => $yotaIdGenerator->next(),
+                'keycloak_sub' => 'local:'.(string) \Illuminate\Support\Str::uuid(),
+                'full_name' => trim($validated['full_name']),
+                'email' => $email,
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+                'password' => $validated['password'],
+                'account_status' => 'active',
+                'email_verified_at' => now(),
+            ]);
+
+            if ($hub = Application::where('code', 'hub')->first()) {
+                UserApplicationAccess::firstOrCreate(
+                    ['user_id' => $user->id, 'application_id' => $hub->id],
+                    ['status' => 'granted', 'granted_at' => now()]
+                );
+            }
+
+            $outbox->record(
+                eventName: 'user.registered',
+                aggregateId: $user->id,
+                payload: [
+                    'user_id' => $user->id,
+                    'yota_id' => $user->yota_id,
+                    'provider' => 'hub_sso',
+                ],
+                sourceApplication: 'hub',
+            );
+
+            return $user;
+        });
+
+        $audit->record('user.sso_registered', 'user', $user->id, [
+            'yota_id' => $user->yota_id,
+            'source' => 'yota-hub',
+        ], $request);
+
+        return $this->success([
+            'id' => $user->id,
+            'yota_id' => $user->yota_id,
+            'full_name' => $user->full_name,
+            'email' => $user->email,
+            'account_status' => $user->account_status,
+        ], 'Akun SIYOTA Core berhasil dibuat', 201);
+    }
+
+    public function ssoAuthenticate(Request $request): JsonResponse
+    {
+        $expectedKey = (string) env('ECOSYSTEM_SYNC_KEY', 'siyota-ecosystem-sync');
+        $providedKey = (string) $request->header('X-Ecosystem-Key', '');
+        abort_unless($expectedKey !== '' && hash_equals($expectedKey, $providedKey), 401, 'Unauthorized ecosystem key.');
+
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return response()->json(['message' => 'Akun dengan email tersebut belum terdaftar di SIYOTA Core.'], 422);
+        }
+
+        if (empty($user->password)) {
+            return response()->json(['message' => 'Akun ini terdaftar menggunakan Google. Silakan masuk melalui tombol Google.'], 422);
+        }
+
+        if (! \Illuminate\Support\Facades\Hash::check($validated['password'], $user->password)) {
+            return response()->json(['message' => 'Email atau kata sandi tidak sesuai.'], 422);
+        }
+
+        if ($user->account_status === 'suspended') {
+            return response()->json(['message' => 'Akun SIYOTA Anda sedang dinonaktifkan. Hubungi administrator.'], 403);
+        }
+
+        return $this->success([
+            'id' => $user->id,
+            'yota_id' => $user->yota_id,
+            'full_name' => $user->full_name,
+            'email' => $user->email,
+            'account_status' => $user->account_status,
+        ], 'Autentikasi SIYOTA Core berhasil');
+    }
 }
